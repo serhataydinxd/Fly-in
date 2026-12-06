@@ -2,7 +2,7 @@
 
 from enum import Enum
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 
 class HubType(Enum):
@@ -51,3 +51,31 @@ class Map(BaseModel):
     connections: list[Connection]
     start_hub: str
     end_hub: str
+
+    @model_validator(mode="after")
+    def check_network(self) -> "Map":
+        """Check hub identities, endpoint references, and unique links."""
+        starts: list[str] = []
+        ends: list[str] = []
+        for name, hub in self.hubs.items():
+            if name != hub.name:
+                raise ValueError(f"Hub key does not match its name: {name}")
+            if hub.role == HubType.START:
+                starts.append(name)
+            if hub.role == HubType.END:
+                ends.append(name)
+        if starts != [self.start_hub]:
+            raise ValueError("Expected exactly one matching start hub")
+        if ends != [self.end_hub]:
+            raise ValueError("Expected exactly one matching end hub")
+
+        seen: set[frozenset[str]] = set()
+        for connection in self.connections:
+            for name in connection.endpoints:
+                if name not in self.hubs:
+                    raise ValueError(f"Undefined connection endpoint: {name}")
+            endpoints = frozenset(connection.endpoints)
+            if endpoints in seen:
+                raise ValueError("Duplicate bidirectional connection")
+            seen.add(endpoints)
+        return self

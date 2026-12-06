@@ -4,7 +4,7 @@ import typing
 
 from pydantic import ValidationError
 
-from map import Connection, Hub, HubType, ZoneType
+from map import Connection, Hub, HubType, Map, ZoneType
 
 
 class ConfigError(Exception):
@@ -164,19 +164,22 @@ class Parser:
 
         raise ConfigError("Unsupported configuration type")
 
-    def parse(self, path: str) -> dict[str, typing.Any]:
-        """Read Fly-in records; hub and connection fields remain unparsed.
+    def parse(self, path: str) -> Map:
+        """Read and validate a Fly-in map in file order.
 
         Args:
             path: Config file to read.
 
         Returns:
-            Drone count and raw records with their source line numbers.
+            Validated map containing hubs and connections.
 
         Raises:
             ConfigError: If the file cannot be read or contains bad input.
         """
         config: dict[str, typing.Any] = {}
+        hubs: dict[str, Hub] = {}
+        connections: list[Connection] = []
+        connection_keys: set[frozenset[str]] = set()
         try:
             with open(path, "r") as f:
                 for line_number, line in enumerate(f, 1):
@@ -203,15 +206,34 @@ class Parser:
                             f"Duplicate key on line {line_number}: {key}"
                         )
                     try:
-                        value_checked = self.parse_value(KEY_LIST[key], value)
-                        if key in ("hub", "connection"):
-                            if key not in config:
-                                config[key] = []
-                            config[key].append((line_number, value_checked))
-                        elif key == "nb_drones":
-                            config[key] = value_checked
+                        if key == "nb_drones":
+                            count = self.parse_value(int, value)
+                            if count <= 0:
+                                raise ConfigError(
+                                    "Drone count must be positive"
+                                )
+                            config[key] = count
+                        elif key == "connection":
+                            connection = self.parse_connection(value)
+                            for name in connection.endpoints:
+                                if name not in hubs:
+                                    raise ConfigError(
+                                        f"Hub not previously defined: {name}"
+                                    )
+                            endpoints = frozenset(connection.endpoints)
+                            if endpoints in connection_keys:
+                                raise ConfigError("Duplicate connection")
+                            connection_keys.add(endpoints)
+                            connections.append(connection)
                         else:
-                            config[key] = (line_number, value_checked)
+                            hub = self.parse_hub(key, value)
+                            if hub.name in hubs:
+                                raise ConfigError(
+                                    f"Duplicate hub name: {hub.name}"
+                                )
+                            hubs[hub.name] = hub
+                            if key in ("start_hub", "end_hub"):
+                                config[key] = hub.name
                     except ConfigError as e:
                         raise ConfigError(f"Line {line_number}: {e}")
         except OSError as e:
@@ -221,4 +243,13 @@ class Parser:
         if missing:
             names = ", ".join(sorted(missing))
             raise ConfigError(f"Missing mandatory keys: {names}")
-        return config
+        try:
+            return Map(
+                nb_drones=config["nb_drones"],
+                hubs=hubs,
+                connections=connections,
+                start_hub=config["start_hub"],
+                end_hub=config["end_hub"],
+            )
+        except ValidationError as e:
+            raise ConfigError(f"Invalid map: {e}") from e

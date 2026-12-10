@@ -3,28 +3,26 @@
 import sys
 
 from parser import ConfigError, Parser
-from router import Router
+from router import Router, RoutingError
+from simulation import Simulation
 
 
 def main() -> int:
-    """Parse the supplied map, prepare routing, and print a summary."""
+    """Load a map, run the simulation, and print movements for each turn."""
     if len(sys.argv) != 2:
         print("Usage: main.py <map_file>", file=sys.stderr)
         return 1
 
     try:
         network = Parser().parse(sys.argv[1])
-    except ConfigError as e:
+        router = Router(network)
+        simulation = Simulation(router)
+    except (ConfigError, RoutingError) as e:
         print(f"Error: {e}", file=sys.stderr)
         return 1
 
-    router = Router(network)
-
-    print(
-        f"Loaded map: {network.nb_drones} drones, "
-        f"{len(router.adjacency)} hubs, "
-        f"{len(network.connections)} connections"
-    )
+    for movement in simulation.run():
+        print(movement)
     return 0
 
 

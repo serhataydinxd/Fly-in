@@ -10,10 +10,10 @@ import router
 class Drone:
     """Track a drone at a hub or in transit toward a restricted hub."""
 
-    def __init__(self, drone_id: int, start_hub: str) -> None:
+    def __init__(self, drone_id: int, start_hub: Hub) -> None:
         """Place a drone at its starting hub."""
         self.id = drone_id
-        self.hub: str | None = start_hub
+        self.hub: Hub | None = start_hub
         self.transit: tuple[str, str] | None = None
         self.delivered = False
         self.path_index = 0
@@ -28,36 +28,43 @@ class Simulation:
         self.path = router.find_path()
         self.turn = 0
         self.drones: list[Drone] = []
+        start_hub = self.network.hubs[self.network.start_hub]
         for d in range(1, self.network.nb_drones + 1):
-            self.drones.append(Drone(d, self.network.start_hub))
+            self.drones.append(Drone(d, start_hub))
 
     def advance_drone(self, drone: Drone) -> str:
         if drone.transit is not None:
             _, destination = drone.transit
             drone.transit = None
-            drone.hub = destination
+            drone.hub = self.network.hubs[destination]
             drone.path_index += 1
             position = destination
         else:
             source = self.path[drone.path_index]
             destination = self.path[drone.path_index + 1]
-            if self.network.hubs[destination].zone == ZoneType.RESTRICTED:
+            destination_hub = self.network.hubs[destination]
+            if destination_hub.zone == ZoneType.RESTRICTED:
                 drone.hub = None
                 drone.transit = (source, destination)
                 position = f"{source}-{destination}"
             else:
-                drone.hub = destination
+                drone.hub = destination_hub
                 drone.path_index += 1
                 position = destination
 
-        if drone.hub == self.network.end_hub:
+        if drone.hub is not None and drone.hub.name == self.network.end_hub:
             drone.delivered = True
         return f"D{drone.id}-{position}"
 
     def step(self) -> str | None:
         """Advance one turn and return its movement, or None if finished."""
         move_list: list[Drone] = []
-        drone_count: dict[Hub, int] = {}
+        drone_count: dict[str, int] = {}
+        for drone in self.drones:
+            if not drone.delivered and drone.hub is not None:
+                drone_count[drone.hub.name] = (
+                    drone_count.get(drone.hub.name, 0) + 1
+                )
         for drone in self.drones:
             if not drone.delivered:
                 move_list.append(drone)

@@ -42,6 +42,15 @@ class Connection(BaseModel):
     endpoints: tuple[str, str]
     capacity: int = Field(default=1, gt=0)
 
+    def key(self) -> frozenset[str]:
+        """Identify this connection regardless of endpoint order."""
+        return self.key_for(*self.endpoints)
+
+    @staticmethod
+    def key_for(source: str, destination: str) -> frozenset[str]:
+        """Build the bidirectional lookup key for two hub names."""
+        return frozenset((source, destination))
+
 
 class Map(BaseModel):
     """Network definition produced by the parser."""
@@ -74,8 +83,8 @@ class Map(BaseModel):
             for name in connection.endpoints:
                 if name not in self.hubs:
                     raise ValueError(f"Undefined connection endpoint: {name}")
-            endpoints = frozenset(connection.endpoints)
-            if endpoints in seen:
+            key = connection.key()
+            if key in seen:
                 raise ValueError("Duplicate bidirectional connection")
-            seen.add(endpoints)
+            seen.add(key)
         return self

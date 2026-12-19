@@ -4,7 +4,7 @@ import typing
 
 from pydantic import ValidationError
 
-from map import Connection, Hub, HubType, Map, ZoneType
+from map import Hub, HubType, Map, ZoneType
 
 
 class ConfigError(Exception):
@@ -92,8 +92,8 @@ class Parser:
         except (ValueError, ValidationError) as e:
             raise ConfigError(f"Invalid hub {name}: {e}") from e
 
-    def parse_connection(self, value: str) -> Connection:
-        """Parse endpoint names and metadata into a Connection.
+    def parse_connection(self, value: str) -> tuple[frozenset[str], int]:
+        """Return the unordered endpoints and shared capacity.
 
         Args:
             value: Record contents after the connection prefix and colon.
@@ -115,12 +115,11 @@ class Parser:
                 raise ConfigError(f"Unknown connection metadata: {key}")
         try:
             capacity = int(metadata.get("max_link_capacity", "1"))
-            return Connection(
-                endpoints=(first, second),
-                capacity=capacity,
-            )
-        except (ValueError, ValidationError) as e:
+        except ValueError as e:
             raise ConfigError(f"Invalid connection {fields}: {e}") from e
+        if capacity <= 0:
+            raise ConfigError("Link capacity must be positive")
+        return frozenset((first, second)), capacity
 
     def parse_value(self, input_type: type, check_value: str) -> typing.Any:
         """Convert one configuration value to the requested type.
@@ -178,8 +177,7 @@ class Parser:
         """
         config: dict[str, typing.Any] = {}
         hubs: dict[str, Hub] = {}
-        connections: list[Connection] = []
-        connection_keys: set[frozenset[str]] = set()
+        connections: dict[frozenset[str], int] = {}
         try:
             with open(path, "r") as f:
                 for line_number, line in enumerate(f, 1):
@@ -214,17 +212,15 @@ class Parser:
                                 )
                             config[key] = count
                         elif key == "connection":
-                            connection = self.parse_connection(value)
-                            for name in connection.endpoints:
+                            link, capacity = self.parse_connection(value)
+                            for name in link:
                                 if name not in hubs:
                                     raise ConfigError(
                                         f"Hub not previously defined: {name}"
                                     )
-                            endpoints = frozenset(connection.endpoints)
-                            if endpoints in connection_keys:
+                            if link in connections:
                                 raise ConfigError("Duplicate connection")
-                            connection_keys.add(endpoints)
-                            connections.append(connection)
+                            connections[link] = capacity
                         else:
                             hub = self.parse_hub(key, value)
                             if hub.name in hubs:

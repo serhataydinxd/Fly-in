@@ -2,7 +2,7 @@
 
 from enum import Enum
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field
 
 
 class HubType(Enum):
@@ -36,20 +36,22 @@ class Hub(BaseModel):
     capacity: int = Field(default=1, gt=0)
 
 
-class Connection(BaseModel):
-    """A bidirectional link and its simultaneous traversal limit."""
+class Link(BaseModel):
+    """A bidirectional connection with a shared capacity."""
 
     endpoints: tuple[str, str]
     capacity: int = Field(default=1, gt=0)
 
-    def key(self) -> frozenset[str]:
-        """Identify this connection regardless of endpoint order."""
-        return self.key_for(*self.endpoints)
-
     @staticmethod
-    def key_for(source: str, destination: str) -> frozenset[str]:
-        """Build the bidirectional lookup key for two hub names."""
-        return frozenset((source, destination))
+    def key(first: str, second: str) -> tuple[str, str]:
+        """Use the same key for both directions."""
+        if first > second:
+            return second, first
+        return first, second
+
+    def get_link(self) -> tuple[str, str]:
+        """Return the lookup key for this link."""
+        return self.key(*self.endpoints)
 
 
 class Map(BaseModel):
@@ -57,34 +59,6 @@ class Map(BaseModel):
 
     nb_drones: int = Field(gt=0)
     hubs: dict[str, Hub]
-    connections: list[Connection]
+    connections: list[Link]
     start_hub: str
     end_hub: str
-
-    @model_validator(mode="after")
-    def check_network(self) -> "Map":
-        """Check hub identities, endpoint references, and unique links."""
-        starts: list[str] = []
-        ends: list[str] = []
-        for name, hub in self.hubs.items():
-            if name != hub.name:
-                raise ValueError(f"Hub key does not match its name: {name}")
-            if hub.role == HubType.START:
-                starts.append(name)
-            if hub.role == HubType.END:
-                ends.append(name)
-        if starts != [self.start_hub]:
-            raise ValueError("Expected exactly one matching start hub")
-        if ends != [self.end_hub]:
-            raise ValueError("Expected exactly one matching end hub")
-
-        seen: set[frozenset[str]] = set()
-        for connection in self.connections:
-            for name in connection.endpoints:
-                if name not in self.hubs:
-                    raise ValueError(f"Undefined connection endpoint: {name}")
-            key = connection.key()
-            if key in seen:
-                raise ValueError("Duplicate bidirectional connection")
-            seen.add(key)
-        return self

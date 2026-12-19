@@ -36,29 +36,25 @@ class Hub(BaseModel):
     capacity: int = Field(default=1, gt=0)
 
 
-class Link(BaseModel):
-    """A bidirectional connection with a shared capacity."""
-
-    endpoints: tuple[str, str]
-    capacity: int = Field(default=1, gt=0)
-
-    @staticmethod
-    def key(first: str, second: str) -> tuple[str, str]:
-        """Use the same key for both directions."""
-        if first > second:
-            return second, first
-        return first, second
-
-    def get_link(self) -> tuple[str, str]:
-        """Return the lookup key for this link."""
-        return self.key(*self.endpoints)
-
-
 class Map(BaseModel):
     """Network definition produced by the parser."""
 
     nb_drones: int = Field(gt=0)
     hubs: dict[str, Hub]
-    connections: list[Link]
+    connections: dict[frozenset[str], int]
     start_hub: str
     end_hub: str
+    adjacency: dict[str, list[str]] = Field(default_factory=dict)
+
+    def model_post_init(self, context: object) -> None:
+        """Build adjacency lists after Pydantic has loaded the network."""
+        self.adjacency = {name: [] for name in self.hubs}
+        for connection in self.connections:
+            if len(connection) == 1:
+                # A self-connection has only one distinct endpoint.
+                (name,) = connection
+                self.adjacency[name].append(name)
+                continue
+            first, second = connection
+            self.adjacency[first].append(second)
+            self.adjacency[second].append(first)

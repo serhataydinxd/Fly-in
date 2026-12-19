@@ -1,4 +1,4 @@
-"""Data models for the drone network loaded from a map file."""
+"""Describe the hubs and links on a map."""
 
 from enum import Enum
 
@@ -6,7 +6,7 @@ from pydantic import BaseModel, Field
 
 
 class HubType(Enum):
-    """Role of a hub in the network."""
+    """Whether a hub is the start, the end, or a regular hub."""
 
     NORMAL = "normal"
     START = "start"
@@ -14,7 +14,7 @@ class HubType(Enum):
 
 
 class ZoneType(Enum):
-    """Movement category of a hub."""
+    """The type of zone that sets the rules for entering a hub."""
 
     NORMAL = "normal"
     RESTRICTED = "restricted"
@@ -23,7 +23,7 @@ class ZoneType(Enum):
 
 
 class Hub(BaseModel):
-    """A named zone with its location and occupancy limit.
+    """A hub with a name, location, and drone limit.
 
     The simulation ignores capacity for start and end hubs.
     """
@@ -37,7 +37,7 @@ class Hub(BaseModel):
 
 
 class Map(BaseModel):
-    """Network definition produced by the parser."""
+    """The hubs, links, and drone count for a simulation."""
 
     nb_drones: int = Field(gt=0)
     hubs: dict[str, Hub]
@@ -47,7 +47,7 @@ class Map(BaseModel):
     adjacency: dict[str, list[str]] = Field(default_factory=dict)
 
     def model_post_init(self, context: object) -> None:
-        """Build adjacency lists after Pydantic has loaded the network."""
+        """Find the neighbors of each hub."""
         self.adjacency = {name: [] for name in self.hubs}
         for connection in self.connections:
             if len(connection) == 1:

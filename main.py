@@ -9,7 +9,7 @@ from simulation import Simulation
 
 
 def main() -> int:
-    """Load a map, run the simulation, and print movements for each turn."""
+    """Load the map and print the moves for each turn."""
     if len(sys.argv) != 2:
         print("Usage: main.py <map_file>", file=sys.stderr)
         return 1

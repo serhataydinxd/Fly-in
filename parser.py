@@ -1,4 +1,4 @@
-"""Read the Fly-in configuration file."""
+"""Read a Fly-in map file."""
 
 import typing
 
@@ -8,7 +8,7 @@ from map import Hub, HubType, Map, ZoneType
 
 
 class ConfigError(Exception):
-    """Error raised when the configuration file is not valid."""
+    """The map file is missing or invalid."""
 
 
 KEY_LIST: dict[str, type] = {
@@ -23,10 +23,10 @@ REQUIRED_KEYS: set[str] = {"nb_drones", "start_hub", "end_hub"}
 
 
 class Parser:
-    """Read configuration records and report input errors."""
+    """Read a map and report errors."""
 
     def parse_metadata(self, value: str) -> tuple[str, dict[str, str]]:
-        """Separate record fields from an optional bracketed metadata block."""
+        """Separate the main fields from the tags in brackets."""
         metadata: dict[str, str] = {}
         if "[" not in value:
             if "]" in value:
@@ -49,7 +49,7 @@ class Parser:
         return fields.strip(), metadata
 
     def parse_hub(self, prefix: str, value: str) -> Hub:
-        """Parse a hub's fields and metadata into a Hub.
+        """Read a hub and its settings.
 
         Args:
             prefix: hub, start_hub, or end_hub without the colon.
@@ -93,7 +93,7 @@ class Parser:
             raise ConfigError(f"Invalid hub {name}: {e}") from e
 
     def parse_connection(self, value: str) -> tuple[frozenset[str], int]:
-        """Return the unordered endpoints and shared capacity.
+        """Return the two hub names and the link capacity.
 
         Args:
             value: Record contents after the connection prefix and colon.
@@ -122,7 +122,7 @@ class Parser:
         return frozenset((first, second)), capacity
 
     def parse_value(self, input_type: type, check_value: str) -> typing.Any:
-        """Convert one configuration value to the requested type.
+        """Convert a value to the requested type.
 
         Args:
             input_type: Type to convert the value to.
@@ -164,7 +164,7 @@ class Parser:
         raise ConfigError("Unsupported configuration type")
 
     def parse(self, path: str) -> Map:
-        """Read and validate a Fly-in map in file order.
+        """Read and check the map one line at a time.
 
         Args:
             path: Config file to read.

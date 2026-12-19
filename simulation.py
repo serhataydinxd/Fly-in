@@ -2,8 +2,8 @@
 
 from collections.abc import Iterator
 
-from map import Connection, Hub, ZoneType
-from router import Router
+from map import Hub, Map
+from scheduler import ScheduleStep
 
 
 class Drone:
@@ -19,101 +19,60 @@ class Drone:
 
 
 class Simulation:
-    """Move a drone along a route and generate turn-by-turn movement output."""
+    """Execute reserved drone plans and generate movement output each turn."""
 
-    def __init__(self, router: Router) -> None:
-        """Prepare the route and initial drone state."""
-        self.network = router.network
-        self.path = router.find_path()
-        self.link_capacity = {
-            connection.key(): connection.capacity
-            for connection in self.network.connections
-        }
+    def __init__(
+        self, network: Map, plans: dict[int, list[ScheduleStep]]
+    ) -> None:
+        """Store the fleet's plans and place all drones at the start hub."""
+        self.network = network
+        self.plans = plans
         self.turn = 0
         self.drones: list[Drone] = []
         start_hub = self.network.hubs[self.network.start_hub]
         for d in range(1, self.network.nb_drones + 1):
             self.drones.append(Drone(d, start_hub))
 
-    def advance_drone(self, drone: Drone) -> str:
-        if drone.transit is not None:
-            _, destination = drone.transit
-            drone.transit = None
-            drone.hub = self.network.hubs[destination]
+    def advance_drone(self, drone: Drone) -> str | None:
+        """Apply a drone's scheduled action and omit waits from the output."""
+        if drone.delivered:
+            return None
+
+        action = self.plans[drone.id][drone.path_index]
+        if action.source == action.destination:
             drone.path_index += 1
-            position = destination
+            return None
+
+        if self.turn == action.arrival_turn:
+            drone.hub = self.network.hubs[action.destination]
+            drone.transit = None
+            drone.path_index += 1
+            position = action.destination
         else:
-            source = self.path[drone.path_index]
-            destination = self.path[drone.path_index + 1]
-            destination_hub = self.network.hubs[destination]
-            if destination_hub.zone == ZoneType.RESTRICTED:
-                drone.hub = None
-                drone.transit = (source, destination)
-                position = f"{source}-{destination}"
-            else:
-                drone.hub = destination_hub
-                drone.path_index += 1
-                position = destination
+            drone.hub = None
+            drone.transit = (action.source, action.destination)
+            position = f"{action.source}-{action.destination}"
 
         if drone.hub is not None and drone.hub.name == self.network.end_hub:
             drone.delivered = True
         return f"D{drone.id}-{position}"
 
     def step(self) -> str | None:
-        """Advance one turn and return its movement, or None if finished."""
-        move_list = [drone for drone in self.drones if not drone.delivered]
-        if not move_list:
+        """Apply the actions for a turn, or return None if finished."""
+        if all(drone.delivered for drone in self.drones):
             return None
-
-        drone_count: dict[str, int] = {}
-        link_count: dict[frozenset[str], int] = {}
-        reserved_arrivals: dict[str, int] = {}
-        this_turn: list[Drone] = []
-        for drone in move_list:
-            if drone.transit is not None:
-                _, destination = drone.transit
-                drone_count[destination] = drone_count.get(destination, 0) + 1
-                this_turn.append(drone)
-            elif drone.hub is not None:
-                source = drone.hub.name
-                drone_count[source] = drone_count.get(source, 0) + 1
-
-        move_list.sort(key=lambda drone: (-drone.path_index, drone.id))
-        for drone in move_list:
-            if drone.hub is None:
-                continue
-
-            source = drone.hub.name
-            destination = self.path[drone.path_index + 1]
-            hub = self.network.hubs[destination]
-            occupancy = drone_count.get(destination, 0)
-            reservations = reserved_arrivals.get(destination, 0)
-            if (
-                destination
-                not in (self.network.start_hub, self.network.end_hub)
-                and occupancy + reservations >= hub.capacity
-            ):
-                continue
-
-            link = Connection.key_for(source, destination)
-            crossings = link_count.get(link, 0)
-            if crossings >= self.link_capacity[link]:
-                continue
-
-            this_turn.append(drone)
-            link_count[link] = crossings + 1
-            drone_count[source] -= 1
-            if hub.zone == ZoneType.RESTRICTED:
-                reserved_arrivals[destination] = reservations + 1
-            else:
-                drone_count[destination] = occupancy + 1
-
         self.turn += 1
-        return " ".join(self.advance_drone(drone) for drone in this_turn)
+        movements: list[str] = []
+        for drone in self.drones:
+            movement = self.advance_drone(drone)
+            if movement is not None:
+                movements.append(movement)
+        return " ".join(movements)
 
     def run(self) -> Iterator[str]:
-        """Yield movement lines until the drone is delivered."""
-        while not all(drone.delivered for drone in self.drones):
+        """Yield movement lines until all drones have reached the end hub."""
+        while True:
             movement = self.step()
-            if movement is not None:
-                yield movement
+            if movement is None:
+                break
+            yield movement

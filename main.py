@@ -4,6 +4,7 @@ import sys
 
 from parser import ConfigError, Parser
 from router import Router, RoutingError
+from scheduler import Scheduler
 from simulation import Simulation
 
 
@@ -16,7 +17,9 @@ def main() -> int:
     try:
         network = Parser().parse(sys.argv[1])
         router = Router(network)
-        simulation = Simulation(router)
+        scheduler = Scheduler(router)
+        plans = scheduler.plan_fleet()
+        simulation = Simulation(network, plans)
     except (ConfigError, RoutingError) as e:
         print(f"Error: {e}", file=sys.stderr)
         return 1

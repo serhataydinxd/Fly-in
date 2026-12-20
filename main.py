@@ -1,6 +1,7 @@
 """Command-line entry point for Fly-in."""
 
 import sys
+import argparse
 
 from parser import ConfigError, Parser
 from router import Router, RoutingError
@@ -10,12 +11,15 @@ from simulation import Simulation
 
 def main() -> int:
     """Load the map and print the moves for each turn."""
-    if len(sys.argv) != 2:
-        print("Usage: main.py <map_file>", file=sys.stderr)
-        return 1
+    cli = argparse.ArgumentParser()
+    cli.add_argument("map_file", help="Path to the map")
+    cli.add_argument(
+        "--visual", action="store_true", help="Activate pygame window"
+    )
+    args = cli.parse_args()
 
     try:
-        network = Parser().parse(sys.argv[1])
+        network = Parser().parse(args.map_file)
         router = Router(network)
         scheduler = Scheduler(router)
         plans = scheduler.plan_fleet()

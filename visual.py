@@ -59,8 +59,8 @@ class Visualizer:
                 pos = self.positions[drone.hub.name]
             elif drone.transit is not None:
                 a, b = drone.transit
-                x1, y1 = self.positions[a]
-                x2, y2 = self.positions[b]
+                x1, y1 = self.positions[a.name]
+                x2, y2 = self.positions[b.name]
                 pos = ((x1 + x2) // 2, (y1 + y2) // 2)
             else:
                 continue

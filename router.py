@@ -16,7 +16,7 @@ class Router:
         self.distances: dict[str, int] = {}
         self.build_distance_map()
 
-        if network.start_hub not in self.distances:
+        if network.start_hub.name not in self.distances:
             raise RoutingError(
                 "No usable route connects the start and end hubs"
             )
@@ -38,10 +38,10 @@ class Router:
         """Find how many turns each hub is from the end."""
         self.distances.clear()
         end = self.network.end_hub
-        if self.network.hubs[end].zone == ZoneType.BLOCKED:
+        if end.zone == ZoneType.BLOCKED:
             return
 
-        self.distances[end] = 0
+        self.distances[end.name] = 0
         visited: set[str] = set()
         for _ in self.network.hubs:
             current = self.min_distance(visited)
@@ -53,11 +53,11 @@ class Router:
             zone = self.network.hubs[current].zone
             cost = 2 if zone == ZoneType.RESTRICTED else 1
             for neighbor in self.network.adjacency[current]:
-                if neighbor in visited:
+                if neighbor.name in visited:
                     continue
-                if self.network.hubs[neighbor].zone == ZoneType.BLOCKED:
+                if neighbor.zone == ZoneType.BLOCKED:
                     continue
                 candidate = distance + cost
-                previous = self.distances.get(neighbor)
+                previous = self.distances.get(neighbor.name)
                 if previous is None or candidate < previous:
-                    self.distances[neighbor] = candidate
+                    self.distances[neighbor.name] = candidate

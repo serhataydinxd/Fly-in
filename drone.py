@@ -1,6 +1,6 @@
 """Track a drone as it follows its plan."""
 
-from map import Hub, Map
+from map import Hub, HubType
 from scheduler import Step
 
 
@@ -13,12 +13,12 @@ class Drone:
         """Place a drone at its starting hub."""
         self.id = drone_id
         self.hub: Hub | None = start_hub
-        self.transit: tuple[str, str] | None = None
+        self.transit: tuple[Hub, Hub] | None = None
         self.delivered = False
         self.plan = plan
         self.turn = 0
 
-    def advance(self, turn: int, network: Map) -> str | None:
+    def advance(self, turn: int) -> str | None:
         """Move the drone according to its plan."""
         if self.delivered:
             return None
@@ -29,14 +29,14 @@ class Drone:
             return None
 
         if turn == action.arrival_turn:
-            self.hub = network.hubs[action.destination]
+            self.hub = action.destination
             self.transit = None
             self.turn += 1
-            self.delivered = action.destination == network.end_hub
-            position = action.destination
+            self.delivered = action.destination.role == HubType.END
+            position = action.destination.name
         else:
             self.hub = None
             self.transit = (action.source, action.destination)
-            position = f"{action.source}-{action.destination}"
+            position = f"{action.source.name}-{action.destination.name}"
 
         return f"D{self.id}-{position}"

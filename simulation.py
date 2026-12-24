@@ -15,7 +15,7 @@ class Simulation:
         self.network = network
         self.turn = 0
         self.drones: list[Drone] = []
-        start_hub = network.hubs[network.start_hub]
+        start_hub = network.start_hub
         for drone_id in range(1, network.nb_drones + 1):
             self.drones.append(Drone(drone_id, start_hub, plans[drone_id]))
 
@@ -26,7 +26,7 @@ class Simulation:
         self.turn += 1
         movements: list[str] = []
         for drone in self.drones:
-            movement = drone.advance(self.turn, self.network)
+            movement = drone.advance(self.turn)
             if movement is not None:
                 movements.append(movement)
         return " ".join(movements)

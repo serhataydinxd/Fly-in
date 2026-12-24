@@ -229,7 +229,7 @@ class Parser:
                                 )
                             hubs[hub.name] = hub
                             if key in ("start_hub", "end_hub"):
-                                config[key] = hub.name
+                                config[key] = hub
                     except ConfigError as e:
                         raise ConfigError(f"Line {line_number}: {e}")
         except OSError as e:

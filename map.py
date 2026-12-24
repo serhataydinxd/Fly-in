@@ -42,9 +42,9 @@ class Map(BaseModel):
     nb_drones: int = Field(gt=0)
     hubs: dict[str, Hub]
     connections: dict[frozenset[str], int]
-    start_hub: str
-    end_hub: str
-    adjacency: dict[str, list[str]] = Field(default_factory=dict)
+    start_hub: Hub
+    end_hub: Hub
+    adjacency: dict[str, list[Hub]] = Field(default_factory=dict)
 
     def model_post_init(self, context: object) -> None:
         """Find the neighbors of each hub."""
@@ -53,8 +53,8 @@ class Map(BaseModel):
             if len(connection) == 1:
                 # A self-connection has only one distinct endpoint.
                 (name,) = connection
-                self.adjacency[name].append(name)
+                self.adjacency[name].append(self.hubs[name])
                 continue
             first, second = connection
-            self.adjacency[first].append(second)
-            self.adjacency[second].append(first)
+            self.adjacency[first].append(self.hubs[second])
+            self.adjacency[second].append(self.hubs[first])

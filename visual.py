@@ -66,12 +66,10 @@ class Visualizer:
                 continue
             groups.setdefault(pos, []).append(f"D{drone.id}")
 
-        for (x, y), ids in groups.items():
-            for i in range(0, len(ids), 5):
-                row = " ".join(ids[i : i + 5])
-                label = self.font.render(row, True, "white", "black")
-                rect = label.get_rect(center=(x, y + i // 5 * 16))
-                self.screen.blit(label, rect)
+        for pos, ids in groups.items():
+            text = " ".join(ids)
+            label = self.font.render(text, True, "white", "black")
+            self.screen.blit(label, label.get_rect(center=pos))
 
     def run(self) -> None:
         """Scroll to zoom and press Space to advance."""

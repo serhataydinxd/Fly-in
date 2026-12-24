@@ -7,7 +7,7 @@ create:
 	python3 -m venv .venv
 
 install: create
-	$(PYTHON) -m pip install pydantic
+	$(PYTHON) -m pip install pydantic pygame
 
 run:
 	$(PYTHON) main.py $(MAP)

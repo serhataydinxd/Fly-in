@@ -1,7 +1,8 @@
 """Command-line entry point for Fly-in."""
 
-import sys
 import argparse
+import os
+import sys
 
 from parser import ConfigError, Parser
 from router import Router, RoutingError
@@ -14,7 +15,7 @@ def main() -> int:
     cli = argparse.ArgumentParser()
     cli.add_argument("map_file", help="Path to the map")
     cli.add_argument(
-        "--visual", action="store_true", help="Activate pygame window"
+        "--visual", action="store_true", help="Open Pygame (Space advances)"
     )
     args = cli.parse_args()
 
@@ -28,8 +29,14 @@ def main() -> int:
         print(f"Error: {e}", file=sys.stderr)
         return 1
 
-    for movement in simulation.run():
-        print(movement)
+    if args.visual:
+        os.environ["PYGAME_HIDE_SUPPORT_PROMPT"] = "1"
+        from visual import Visualizer
+
+        Visualizer(simulation).run()
+    else:
+        for movement in simulation.run():
+            print(movement)
     return 0
 
 

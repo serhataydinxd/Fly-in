@@ -1,6 +1,6 @@
 """Find the shortest travel times on the map."""
 
-from map import Map, ZoneType
+from map import Hub, Map, ZoneType
 
 
 class RoutingError(Exception):
@@ -21,17 +21,17 @@ class Router:
                 "No usable route connects the start and end hubs"
             )
 
-    def min_distance(self, visited: set[str]) -> str | None:
+    def min_distance(self, visited: set[str]) -> Hub | None:
         """Find the unvisited hub closest to the end."""
-        nearest: str | None = None
-        for name in self.network.hubs:
+        nearest: Hub | None = None
+        for name, hub in self.network.hubs.items():
             if name in visited or name not in self.distances:
                 continue
             if (
                 nearest is None
-                or self.distances[name] < self.distances[nearest]
+                or self.distances[name] < self.distances[nearest.name]
             ):
-                nearest = name
+                nearest = hub
         return nearest
 
     def build_distance_map(self) -> None:
@@ -47,12 +47,11 @@ class Router:
             current = self.min_distance(visited)
             if current is None:
                 break
-            visited.add(current)
-            distance = self.distances[current]
+            visited.add(current.name)
+            distance = self.distances[current.name]
 
-            zone = self.network.hubs[current].zone
-            cost = 2 if zone == ZoneType.RESTRICTED else 1
-            for neighbor in self.network.adjacency[current]:
+            cost = 2 if current.zone == ZoneType.RESTRICTED else 1
+            for neighbor in self.network.adjacency[current.name]:
                 if neighbor.name in visited:
                     continue
                 if neighbor.zone == ZoneType.BLOCKED:

@@ -1,7 +1,7 @@
 """Track a drone as it follows its plan."""
 
-from map import Hub, HubType
-from scheduler import Step
+from hub import Hub, HubType
+from step import Step
 
 
 class Drone:

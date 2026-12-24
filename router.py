@@ -1,6 +1,7 @@
 """Find the shortest travel times on the map."""
 
-from map import Hub, Map, ZoneType
+from hub import Hub, ZoneType
+from map import Map
 
 
 class RoutingError(Exception):

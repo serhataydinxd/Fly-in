@@ -4,7 +4,7 @@ from collections.abc import Iterator
 
 from drone import Drone
 from map import Map
-from scheduler import Step
+from step import Step
 
 
 class Simulation:

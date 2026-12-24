@@ -4,7 +4,8 @@ import typing
 
 from pydantic import ValidationError
 
-from map import Hub, HubType, Map, ZoneType
+from hub import Hub, HubType, ZoneType
+from map import Map
 
 
 class ConfigError(Exception):

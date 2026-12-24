@@ -1,24 +1,8 @@
 """Plan drone routes one drone at a time."""
 
-from map import Hub, HubType, ZoneType
+from hub import Hub, HubType, ZoneType
 from router import Router, RoutingError
-
-
-class Step:
-    """A single move or wait."""
-
-    def __init__(
-        self,
-        source: Hub,
-        destination: Hub,
-        departure_turn: int,
-        arrival_turn: int,
-    ) -> None:
-        """Store the hubs and turns for this step."""
-        self.source = source
-        self.destination = destination
-        self.departure_turn = departure_turn
-        self.arrival_turn = arrival_turn
+from step import Step
 
 
 class Scheduler:
@@ -53,7 +37,8 @@ class Scheduler:
     def sorted_neighbors(self, source: Hub) -> list[Hub]:
         """Sort neighbors by priority and distance."""
         neighbors = [
-            hub for hub in self.network.adjacency[source.name]
+            hub
+            for hub in self.network.adjacency[source.name]
             if hub != source and hub.name in self.distances
         ]
         neighbors.sort(
